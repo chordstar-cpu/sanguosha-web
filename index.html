@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#143027" />
+<title>三国杀标准版 - 网页版</title>
+<style>
+  :root {
+    --table-1: #1f4a3b;
+    --table-2: #122d24;
+    --table-3: #0b1c17;
+    --gold: #e7c26d;
+    --gold-dim: rgba(231, 194, 109, 0.35);
+    --parchment: #f8eed4;
+    --parchment-dark: #dfd0a8;
+    --ink: #2b1d12;
+    --wei: #3b82f6;
+    --shu: #ef4444;
+    --wu: #10b981;
+    --qun: #a1a1aa;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 50% 42%, var(--table-1) 0%, var(--table-2) 60%, var(--table-3) 100%);
+    color: #f8fafc;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "KaiTi", system-ui, -apple-system, sans-serif;
+    touch-action: manipulation;
+  }
+
+  #app {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    max-width: 760px;
+    margin: 0 auto;
+    padding:
+      calc(6px + var(--safe-top))
+      calc(8px + var(--safe-right))
+      calc(8px + var(--safe-bottom))
+      calc(8px + var(--safe-left));
+    gap: 6px;
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .top-left, .top-right { display: flex; align-items: center; gap: 5px; }
+
+  .pill {
+    background: rgba(10, 22, 18, 0.72);
+    border: 1px solid var(--gold-dim);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fde68a;
+    white-space: nowrap;
+  }
+  .ibtn {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 9px;
+    border: 1px solid var(--gold-dim);
+    background: rgba(14, 30, 24, 0.85);
+    color: #fef3c7;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .ibtn:active { transform: scale(0.94); }
+
+  /* AI Seats Grid */
+  .opponents {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .opponents.duel { grid-template-columns: 1fr; max-width: 340px; margin: 0 auto; width: 100%; }
+
+  .seat {
+    position: relative;
+    background: linear-gradient(155deg, rgba(24, 48, 39, 0.92), rgba(11, 24, 20, 0.94));
+    border: 2px solid rgba(231, 194, 109, 0.30);
+    border-radius: 13px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    min-height: 76px;
+  }
+  .seat.active-turn {
+    border-color: #facc15;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
+  }
+  .seat.targetable {
+    border-color: #fb7185;
+    box-shadow: 0 0 16px rgba(251, 113, 133, 0.72);
+    cursor: pointer;
+    animation: targetPulse 0.9s infinite;
+  }
+  .seat.selected-tgt {
+    border-color: #4ade80;
+    box-shadow: 0 0 18px rgba(74, 222, 128, 0.85);
+    transform: scale(1.02);
+  }
+  @keyframes targetPulse { 50% { border-color: #fde047; } }
+  .seat.dead { opacity: 0.42; filter: grayscale(0.85); }
+
+  .seat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .hero-tag {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .faction-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 900;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .f-wei { background: var(--wei); }
+  .f-shu { background: var(--shu); }
+  .f-wu  { background: var(--wu); }
+  .f-qun { background: #64748b; }
+
+  .seat-name { font-size: 13px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .role-badge {
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .role-lord { background: #f59e0b; color: #2b1d12; }
+  .role-loyalist { background: #3b82f6; color: #fff; }
+  .role-rebel { background: #ef4444; color: #fff; }
+  .role-spy { background: #8b5cf6; color: #fff; }
+  .role-hidden { background: rgba(255,255,255,0.14); color: #cbd5e1; }
+
+  .hp-row {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-wrap: wrap;
+    min-height: 14px;
+  }
+  .magatama {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: 1px solid #052e16;
+    display: inline-block;
+  }
+  .magatama.mid { background: #facc15; }
+  .magatama.low { background: #ef4444; }
+  .magatama.empty { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.2); }
+
+  .seat-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    color: #cbd5e1;
+    gap: 4px;
+  }
+  .equip-mini {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    font-size: 10px;
+  }
+  .eq-tag {
+    background: rgba(231, 194, 109, 0.2);
+    border: 1px solid rgba(231, 194, 109, 0.45);
+    color: #fde68a;
+    border-radius: 4px;
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+  .eq-tag.judge { background: rgba(239, 68, 68, 0.28); border-color: #f87171; color: #fecaca; }
+
+  /* Center Stage / Log */
+  .center-stage {
+    flex: 1;
+    min-height: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    position: relative;
+    background: rgba(8, 20, 16, 0.34);
+    border: 1px solid rgba(231, 194, 109, 0.18);
+    border-radius: 16px;
+    padding: 8px 10px;
+    overflow: hidden;
+  }
+
+  .last-play {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 58px;
+  }
+  .played-card {
+    background: var(--parchment);
+    color: var(--ink);
+    border: 2px solid #8c6a38;
+    border-radius: 9px;
+    padding: 4px 10px;
+    min-width: 68px;
+    text-align: center;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.45);
+    animation: cardFly 0.24s cubic-bezier(0.2, 1.35, 0.4, 1);
+  }
+  @keyframes cardFly {
+    from { opacity: 0; transform: scale(0.75) translateY(16px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .played-card .pc-sr { font-size: 11px; font-weight: 900; }
+  .played-card .pc-nm { font-size: 16px; font-weight: 900; }
+
+  .log-lines {
+    width: 100%;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: #e2e8f0;
+    text-align: center;
+    max-height: 54px;
+    overflow-y: auto;
+  }
+  .log-lines div:first-child { color: #fde68a; font-weight: 800; }
+  .log-lines div { opacity: 0.78; }
+
+  .prompt-bar {
+    width: 100%;
+    background: rgba(234, 179, 8, 0.20);
+    border: 1.5px solid #facc15;
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 900;
+    color: #fef08a;
+    text-align: center;
+    display: none;
+  }
+  .prompt-bar.show { display: block; }
+
+  /* Player Zone */
+  .player-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .player-head {
+    background: linear-gradient(155deg, rgba(28, 56, 44, 0.94), rgba(14, 28, 22, 0.96));
+    border: 2px solid var(--gold-dim);
+    border-radius: 12px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .player-head.active-turn { border-color: #facc15; box-shadow: 0 0 12px rgba(250,204,21,0.4); }
+  .p-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .skill-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+  .sk-btn {
+    border: 1.5px solid #facc15;
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.35), rgba(180, 83, 9, 0.45));
+    color: #fef08a;
+    border-radius: 8px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .sk-btn.active { background: #facc15; color: #2b1d12; }
+  .sk-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* Action Bar */
+  .action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+  }
+  .act-btn {
+    flex: 1;
+    max-width: 170px;
+    border: 2px solid #5c3e18;
+    border-radius: 12px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.45);
+    color: #fff;
+  }
+  .act-btn:active { transform: translateY(2px); }
+  .act-btn.ok { background: linear-gradient(180deg, #22c55e, #15803d); border-color: #14532d; }
+  .act-btn.warn { background: linear-gradient(180deg, #f59e0b, #b45309); border-color: #78350f; }
+  .act-btn.cancel { background: linear-gradient(180deg, #64748b, #334155); border-color: #1e293b; }
+  .act-btn.danger { background: linear-gradient(180deg, #ef4444, #991b1b); border-color: #450a0a; }
+  .act-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* Hand Cards */
+  .hand-scroll {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 12px 4px 4px;
+    min-height: 118px;
+    scrollbar-width: none;
+  }
+  .hand-scroll::-webkit-scrollbar { display: none; }
+
+  .card {
+    position: relative;
+    flex-shrink: 0;
+    width: 72px;
+    height: 100px;
+    background: linear-gradient(180deg, #fff8e7 0%, #f1dfb8 100%);
+    border: 2.5px solid #8c6a38;
+    border-radius: 11px;
+    padding: 5px 4px;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.38);
+    transition: transform 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+  }
+  .card.selected {
+    transform: translateY(-12px);
+    border-color: #facc15;
+    box-shadow: 0 10px 18px rgba(250, 204, 21, 0.45);
+  }
+  .card.usable { border-color: #22c55e; }
+  .card.dim { opacity: 0.50; }
+  .card-top {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .suit-red { color: #dc2626; }
+  .suit-black { color: #1e293b; }
+  .card-name {
+    font-size: 16px;
+    font-weight: 900;
+    text-align: center;
+    line-height: 1.1;
+    letter-spacing: 0.5px;
+  }
+  .card-name.long { font-size: 13px; }
+  .card-type {
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 999px;
+    color: #fff;
+  }
+  .ct-basic { background: #64748b; }
+  .ct-trick { background: #7c3aed; }
+  .ct-equip { background: #b45309; }
+  .ct-delay { background: #dc2626; }
+  .card-desc { font-size: 8.5px; color: #5c4028; text-align: center; line-height: 1.15; }
+
+  /* Overlays / Modals */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(6, 16, 12, 0.72);
+    backdrop-filter: blur(4px);
+  }
+  .overlay.show { display: flex; }
+
+  .modal {
+    width: 100%;
+    max-width: 440px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    background: linear-gradient(165deg, #214335, #10241c);
+    border: 2.5px solid var(--gold);
+    border-radius: 22px;
+    padding: 18px 16px;
+    text-align: center;
+    color: #fef3c7;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+  }
+  .logo {
+    margin: 0 0 4px;
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: #fde68a;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.55);
+  }
+  .sub { margin: 0 0 12px; font-size: 12px; color: #cbd5e1; }
+
+  .seg-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .seg-row.roles { grid-template-columns: repeat(5, 1fr); }
+  .seg-btn {
+    border: 1.5px solid var(--gold-dim);
+    background: rgba(255,255,255,0.06);
+    color: #e2e8f0;
+    border-radius: 10px;
+    padding: 6px 4px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .seg-btn.sel { background: #e7c26d; color: #2b1d12; border-color: #fef08a; }
+
+  .heroes-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin: 8px 0 14px;
+  }
+  .h-tile {
+    border: 1.5px solid rgba(255,255,255,0.18);
+    border-radius: 12px;
+    padding: 6px 4px;
+    background: rgba(255,255,255,0.05);
+    color: #f8fafc;
+    cursor: pointer;
+    text-align: center;
+  }
+  .h-tile.sel { border-color: #facc15; background: rgba(250, 204, 21, 0.2); }
+  .h-tile .hn { font-size: 13px; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 3px; }
+  .h-tile .hs { font-size: 9.5px; color: #cbd5e1; line-height: 1.25; margin-top: 2px; }
+
+  .btn-gold {
+    width: 100%;
+    border: 2px solid #78350f;
+    border-radius: 14px;
+    padding: 12px 18px;
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    background: linear-gradient(180deg, #fde047, #d97706);
+    color: #2b1d12;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #78350f;
+  }
+  .btn-gold:active { transform: translateY(2px); }
+
+  /* Card picker modal (顺手牵羊 / 过河拆桥) */
+  .pick-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 12px 0;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="top-left">
+      <div class="pill" id="hud-mode">5人标准局</div>
+      <div class="pill">牌堆 <strong id="hud-deck">0</strong></div>
+      <div class="pill">弃牌 <strong id="hud-disc">0</strong></div>
+    </div>
+    <div class="top-right">
+      <button class="ibtn" id="btn-speed">正常</button>
+      <button class="ibtn" id="btn-sound">🔊</button>
+      <button class="ibtn" id="btn-menu">重开</button>
+    </div>
+  </header>
+
+  <!-- Opponents -->
+  <section class="opponents" id="opponents"></section>
+
+  <!-- Center Play Stage -->
+  <main class="center-stage">
+    <div class="last-play" id="last-play"></div>
+    <div class="prompt-bar" id="prompt-bar"></div>
+    <div class="log-lines" id="log-lines"><div>欢迎来到三国杀标准版，点击底部开始吧！</div></div>
+  </main>
+
+  <!-- Player Zone -->
+  <section class="player-zone">
+    <div class="player-head" id="player-head"></div>
+    <div class="action-bar" id="action-bar"></div>
+    <div class="hand-scroll" id="hand-scroll"></div>
+  </section>
+</div>
+
+<!-- Start / Hero Pick Overlay -->
+<div class="overlay show" id="overlay-start">
+  <div class="modal">
+    <h1 class="logo">三国杀·标准版</h1>
+    <p class="sub">纯前端单机智能 AI 对战 · 15 位经典武将真实技能</p>
+
+    <div style="font-size:11px;font-weight:800;color:#fde68a;margin-bottom:4px">选择模式</div>
+    <div class="seg-row" id="mode-row">
+      <button class="seg-btn sel" data-m="5">5人身份局</button>
+      <button class="seg-btn" data-m="2">1v1 决斗</button>
+    </div>
+
+    <div id="role-section">
+      <div style="font-size:11px;font-weight:800;color:#fde68a;margin-bottom:4px">偏好身份</div>
+      <div class="seg-row roles" id="role-row">
+        <button class="seg-btn sel" data-r="random">随机</button>
+        <button class="seg-btn" data-r="lord">主公</button>
+        <button class="seg-btn" data-r="loyalist">忠臣</button>
+        <button class="seg-btn" data-r="rebel">反贼</button>
+        <button class="seg-btn" data-r="spy">内奸</button>
+      </div>
+    </div>
+
+    <div style="font-size:11px;font-weight:800;color:#fde68a;margin-bottom:2px">选择武将（点选后开局）</div>
+    <div class="heroes-grid" id="heroes-grid"></div>
+    <button class="btn-gold" id="btn-start">开始对战</button>
+    <div style="font-size:11px;color:#cbd5e1;margin-top:8px" id="stat-line">战绩：0 胜 / 0 场</div>
+  </div>
+</div>
+
+<!-- Pick Card / Info Modal -->
+<div class="overlay" id="overlay-pick">
+  <div class="modal">
+    <h3 id="pick-title" style="margin:0 0 6px;color:#fde047">请选择一张牌</h3>
+    <div class="pick-list" id="pick-list"></div>
+  </div>
+</div>
+
+<!-- End Modal -->
+<div class="overlay" id="overlay-end">
+  <div class="modal">
+    <h2 id="end-title" style="margin:0 0 6px;font-size:28px;color:#fde047">胜利！</h2>
+    <p class="sub" id="end-desc"></p>
+    <div id="end-roles" style="font-size:13px;line-height:1.7;margin:10px 0 14px;background:rgba(0,0,0,0.28);padding:10px;border-radius:12px"></div>
+    <button class="btn-gold" id="btn-end-again">再来一局</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // HEROES (15 Classic Standard Edition Heroes with Authentic Skills)
+  // =========================================================================
+  const HEROES = [
+    { id: 'caocao',    name: '曹操', f: 'wei', hp: 4, gender: 'm', skill: '奸雄', desc: '受伤获得该牌' },
+    { id: 'simayi',    name: '司马懿', f: 'wei', hp: 3, gender: 'm', skill: '反馈', desc: '受伤获来源1牌' },
+    { id: 'xiahoudun', name: '夏侯惇', f: 'wei', hp: 4, gender: 'm', skill: '刚烈', desc: '受伤判定反击' },
+    { id: 'zhangliao', name: '张辽', f: 'wei', hp: 4, gender: 'm', skill: '突袭', desc: '摸牌偷对手牌' },
+    { id: 'liubei',    name: '刘备', f: 'shu', hp: 4, gender: 'm', skill: '仁德', desc: '给2张牌回1血' },
+    { id: 'guanyu',    name: '关羽', f: 'shu', hp: 4, gender: 'm', skill: '武圣', desc: '红牌可当【杀】' },
+    { id: 'zhangfei',  name: '张飞', f: 'shu', hp: 4, gender: 'm', skill: '咆哮', desc: '出【杀】无限制' },
+    { id: 'zhaoyun',   name: '赵云', f: 'shu', hp: 4, gender: 'm', skill: '龙胆', desc: '杀闪互换使用' },
+    { id: 'zhugeliang',name: '诸葛亮', f: 'shu', hp: 3, gender: 'm', skill: '空城', desc: '无牌免杀决斗' },
+    { id: 'sunquan',   name: '孙权', f: 'wu',  hp: 4, gender: 'm', skill: '制衡', desc: '弃牌重摸等量' },
+    { id: 'zhouyu',    name: '周瑜', f: 'wu',  hp: 3, gender: 'm', skill: '英姿', desc: '摸牌多摸1张' },
+    { id: 'ganning',   name: '甘宁', f: 'wu',  hp: 4, gender: 'm', skill: '奇袭', desc: '黑牌当过河拆桥' },
+    { id: 'lvbu',      name: '吕布', f: 'qun', hp: 4, gender: 'm', skill: '无双', desc: '杀需2闪决2杀' },
+    { id: 'huatuo',    name: '华佗', f: 'qun', hp: 3, gender: 'm', skill: '青囊/急救', desc: '弃牌回血/红桃' },
+    { id: 'diaochan',  name: '貂蝉', f: 'qun', hp: 3, gender: 'f', skill: '闭月', desc: '结束阶段摸1牌' }
+  ];
+  const F_LABEL = { wei: '魏', shu: '蜀', wu: '吴', qun: '群' };
+  const ROLE_LABEL = { lord: '主公', loyalist: '忠臣', rebel: '反贼', spy: '内奸' };
+  const SUITS = ['♠', '♥', '♣', '♦'];
+  const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  const isRed = s => s === '♥' || s === '♦';
+  const STORAGE_KEY = 'sanguosha_std_web_v1';
+
+  // Card short helper descriptions
+  const CARD_DESC = {
+    '杀': '攻距离内1人',
+    '闪': '抵消【杀】',
+    '桃': '回复1点体力',
+    '决斗': '拼杀扣1血',
+    '南蛮入侵': '全体出杀',
+    '万箭齐发': '全体出闪',
+    '桃园结义': '全体回1血',
+    '五谷丰登': '全体各摸1',
+    '无中生有': '自己摸2牌',
+    '顺手牵羊': '距离1获1牌',
+    '过河拆桥': '弃目标1牌',
+    '无懈可击': '抵消锦囊',
+    '乐不思蜀': '判非♥跳过',
+    '闪电': '判♠2-9掉3',
+    '诸葛连弩': '杀无限(距1)',
+    '青釭剑': '无视防具(距2)',
+    '贯石斧': '攻击距3',
+    '青龙偃月刀': '攻击距3',
+    '方天画戟': '攻击距4',
+    '八卦阵': '判红免闪',
+    '赤兔': '-1进攻马',
+    '大宛': '-1进攻马',
+    '绝影': '+1防御马',
+    '的卢': '+1防御马'
+  };
+
+  function buildDeck() {
+    let id = 1;
+    const d = [];
+    const add = (name, type, suit, rank, extra = {}) => {
+      d.push({ id: id++, name, type, suit, rank, ...extra });
+    };
+    // 30 杀
+    for (let i = 0; i < 30; i++) {
+      const s = i < 7 ? '♠' : i < 10 ? '♥' : i < 24 ? '♣' : '♦';
+      add('杀', 'basic', s, RANKS[(i * 3) % 13]);
+    }
+    // 15 闪
+    for (let i = 0; i < 15; i++) {
+      add('闪', 'basic', i < 4 ? '♥' : '♦', RANKS[(i * 2 + 1) % 13]);
+    }
+    // 8 桃
+    for (let i = 0; i < 8; i++) {
+      add('桃', 'basic', i < 7 ? '♥' : '♦', RANKS[(i + 2) % 12]);
+    }
+    // Tricks
+    add('决斗', 'trick', '♠', 'A'); add('决斗', 'trick', '♣', 'A'); add('决斗', 'trick', '♦', 'A');
+    add('南蛮入侵', 'trick', '♠', '7'); add('南蛮入侵', 'trick', '♠', 'K'); add('南蛮入侵', 'trick', '♣', '7');
+    add('万箭齐发', 'trick', '♥', 'A');
+    add('桃园结义', 'trick', '♥', 'A');
+    add('五谷丰登', 'trick', '♥', '3'); add('五谷丰登', 'trick', '♥', '4');
+    for (let i = 0; i < 4; i++) add('无中生有', 'trick', '♥', RANKS[6 + i]);
+    for (let i = 0; i < 5; i++) add('顺手牵羊', 'trick', i < 3 ? '♠' : '♦', RANKS[2 + i]);
+    for (let i = 0; i < 6; i++) add('过河拆桥', 'trick', i < 3 ? '♠' : i < 5 ? '♣' : '♥', RANKS[1 + i * 2 % 12]);
+    for (let i = 0; i < 4; i++) add('无懈可击', 'trick', SUITS[i], 'Q');
+    // Delayed Tricks
+    add('乐不思蜀', 'delay', '♠', '6'); add('乐不思蜀', 'delay', '♥', '6'); add('乐不思蜀', 'delay', '♣', '6');
+    add('闪电', 'delay', '♠', 'A'); add('闪电', 'delay', '♥', 'Q');
+    // Equip: weapons, armor, horses
+    add('诸葛连弩', 'equip', '♣', 'A', { slot: 'weapon', range: 1 });
+    add('诸葛连弩', 'equip', '♦', 'A', { slot: 'weapon', range: 1 });
+    add('青釭剑', 'equip', '♠', '6', { slot: 'weapon', range: 2 });
+    add('贯石斧', 'equip', '♦', '5', { slot: 'weapon', range: 3 });
+    add('青龙偃月刀', 'equip', '♠', '5', { slot: 'weapon', range: 3 });
+    add('方天画戟', 'equip', '♦', 'Q', { slot: 'weapon', range: 4 });
+    add('八卦阵', 'equip', '♠', '2', { slot: 'armor' });
+    add('八卦阵', 'equip', '♣', '2', { slot: 'armor' });
+    add('赤兔', 'equip', '♥', '5', { slot: 'minus' });
+    add('大宛', 'equip', '♠', 'K', { slot: 'minus' });
+    add('绝影', 'equip', '♠', '5', { slot: 'plus' });
+    add('的卢', 'equip', '♣', '5', { slot: 'plus' });
+    return shuffle(d);
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // =========================================================================
+  // PERSISTENCE & AUDIO
+  // =========================================================================
+  let stats = { wins: 0, games: 0 };
+  try {
+    const r = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    if (r) { stats.wins = r.wins || 0; stats.games = r.games || 0; }
+  } catch (e) {}
+  function saveStats() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch (e) {} }
+
+  const AudioFX = {
+    ctx: null, muted: false,
+    unlock() {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) try { this.ctx = new AC(); } catch (e) {}
+    },
+    _t(type, f1, f2, dur, vol = 0.08, delay = 0) {
+      if (this.muted || !this.ctx) return;
+      const t = this.ctx.currentTime + delay;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, t);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g).connect(this.ctx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    },
+    slash() { this._t('sawtooth', 420, 120, 0.12, 0.08); },
+    dodge() { this._t('sine', 620, 920, 0.10, 0.06); },
+    dmg()   { this._t('triangle', 160, 58, 0.18, 0.14); },
+    heal()  { this._t('sine', 523, 784, 0.18, 0.08); },
+    trick() { this._t('triangle', 440, 660, 0.14, 0.07); },
+    card()  { this._t('triangle', 320, 240, 0.05, 0.04); },
+    win()   { [523, 659, 784, 1046].forEach((f, i) => this._t('triangle', f, f, 0.25, 0.10, i * 0.1)); },
+    lose()  { [392, 349, 311, 261].forEach((f, i) => this._t('sawtooth', f, f * 0.9, 0.24, 0.07, i * 0.14)); }
+  };
+
+  // =========================================================================
+  // GAME STATE
+  // =========================================================================
+  const ABORT = Symbol('ABORT');
+  let gameGen = 0;
+  let speedFast = false;
+  let playerCount = 5;
+  let prefRole = 'random';
+  let chosenHeroId = 'guanyu';
+
+  let deck = [];
+  let discardPile = [];
+  let players = [];
+  let turnIdx = 0;
+  let logs = [];
+  let gameEnded = false;
+
+  // Player UI interaction state
+  let uiResolver = null;
+  let uiMode = null; // null | 'play' | 'react' | 'discard' | 'target'
+  let selCards = new Set();
+  let selTargetId = null;
+  let activeSkill = null; // 'wusheng' | 'longdan' | 'qixi' | 'rende' | 'zhiheng' | 'qingnang'
+  let validTargetIds = new Set();
+  let reactMatcher = null;
+  let discardNeed = 0;
+
+  const wait = (ms, gen) => new Promise((res, rej) => {
+    setTimeout(() => {
+      if (gen !== gameGen || gameEnded) rej(ABORT);
+      else res();
+    }, speedFast ? Math.max(120, ms * 0.45) : ms);
+  });
+
+  function log(msg, card = null) {
+    logs.unshift(msg);
+    if (logs.length > 6) logs.length = 6;
+    document.getElementById('log-lines').innerHTML = logs.map(l => `<div>${l}</div>`).join('');
+    if (card) {
+      const lp = document.getElementById('last-play');
+      const srCls = isRed(card.suit) ? 'suit-red' : 'suit-black';
+      lp.innerHTML = `<div class="played-card"><div class="pc-sr ${srCls}">${card.suit}${card.rank}</div><div class="pc-nm">${card.name}</div></div>`;
+    }
+  }
+
+  function drawCards(p, count) {
+    const got = [];
+    for (let i = 0; i < count; i++) {
+      if (deck.length === 0) {
+        if (discardPile.length === 0) break;
+        deck = shuffle(discardPile);
+        discardPile = [];
+        log('牌堆已洗牌重聚！');
+      }
+      const c = deck.pop();
+      p.hand.push(c);
+      got.push(c);
+    }
+    updateDeckHUD();
+    return got;
+  }
+
+  function discardCard(p, card) {
+    const i = p.hand.findIndex(c => c.id === card.id);
+    if (i >= 0) p.hand.splice(i, 1);
+    for (const sl of ['weapon', 'armor', 'minus', 'plus']) {
+      if (p.equip[sl] && p.equip[sl].id === card.id) p.equip[sl] = null;
+    }
+    discardPile.push(card);
+    updateDeckHUD();
+  }
+
+  function judgeCard(gen) {
+    const tmp = { hand: [] };
+    const [c] = drawCards(tmp, 1);
+    if (c) {
+      discardPile.push(c);
+      log(`判定牌：${c.suit}${c.rank}【${c.name}】`, c);
+    }
+    return c;
+  }
+
+  function getWeaponRange(p) {
+    return p.equip.weapon ? p.equip.weapon.range : 1;
+  }
+
+  function getDistance(from, to) {
+    if (from.id === to.id) return 0;
+    const alive = players.filter(x => x.alive);
+    const i1 = alive.findIndex(x => x.id === from.id);
+    const i2 = alive.findIndex(x => x.id === to.id);
+    if (i1 < 0 || i2 < 0) return 99;
+    let d = Math.min(Math.abs(i1 - i2), alive.length - Math.abs(i1 - i2));
+    if (to.equip.plus) d += 1;
+    if (from.equip.minus) d -= 1;
+    return Math.max(1, d);
+  }
+
+  function canSlashTarget(src, tgt) {
+    if (!tgt.alive || tgt.id === src.id) return false;
+    if (tgt.hero.id === 'zhugeliang' && tgt.hand.length === 0) return false; // 空城
+    return getDistance(src, tgt) <= getWeaponRange(src);
+  }
+
+  function isEnemyAI(ai, target) {
+    if (playerCount === 2) return ai.id !== target.id;
+    if (ai.role === 'lord') return target.exposed === 'rebel' || (target.role !== 'loyalist' && target.exposed !== 'loyalist' && target.id !== ai.id);
+    if (ai.role === 'loyalist') return target.exposed === 'rebel' || (target.role === 'rebel');
+    if (ai.role === 'rebel') return target.role === 'lord' || target.exposed === 'loyalist';
+    // Spy: weaken whoever is stronger
+    const rebelsAlive = players.filter(p => p.alive && p.role === 'rebel').length;
+    if (rebelsAlive > 0) return target.role === 'rebel';
+    return target.role === 'lord' || target.role === 'loyalist';
+  }
+
+  function getCardAsName(card, p, skillOverride = null) {
+    if (skillOverride === 'wusheng' && isRed(card.suit)) return '杀';
+    if (skillOverride === 'qixi' && !isRed(card.suit)) return '过河拆桥';
+    if (skillOverride === 'longdan' && card.name === '杀') return '闪';
+    if (skillOverride === 'longdan' && card.name === '闪') return '杀';
+    return card.name;
+  }
+
+  // =========================================================================
+  // GAME SETUP & MAIN TURN LOOP
+  // =========================================================================
+  async function startGame() {
+    AudioFX.unlock();
+    const myGen = ++gameGen;
+    gameEnded = false;
+    deck = buildDeck();
+    discardPile = [];
+    logs = [];
+    selCards.clear();
+    selTargetId = null;
+    activeSkill = null;
+    uiMode = null;
+
+    // Assign roles
+    let roles = playerCount === 2
+      ? ['lord', 'rebel']
+      : ['lord', 'loyalist', 'rebel', 'rebel', 'spy'];
+    let playerRole = prefRole;
+    if (playerCount === 2) playerRole = 'lord';
+    else if (playerRole === 'random') playerRole = roles[Math.floor(Math.random() * roles.length)];
+
+    // Remove player's role from pool and shuffle remaining
+    const rIdx = roles.indexOf(playerRole);
+    roles.splice(rIdx, 1);
+    roles = shuffle(roles);
+
+    const playerHero = HEROES.find(h => h.id === chosenHeroId) || HEROES[0];
+    const poolHeroes = shuffle(HEROES.filter(h => h.id !== playerHero.id));
+
+    players = [];
+    // Seat 0 is ALWAYS human player
+    const makePlayer = (id, hero, role, isHuman) => {
+      const bonusHp = (playerCount > 2 && role === 'lord') ? 1 : 0;
+      const maxHp = hero.hp + bonusHp;
+      return {
+        id, hero, role, isHuman,
+        hp: maxHp, maxHp,
+        hand: [],
+        equip: { weapon: null, armor: null, minus: null, plus: null },
+        judge: [],
+        alive: true,
+        exposed: role === 'lord' ? 'lord' : 'unknown',
+        slashUsed: 0,
+        zhihengUsed: false,
+        qingnangUsed: false,
+        rendeGiven: 0,
+        rendeHealed: false
+      };
+    };
+
+    players.push(makePlayer(0, playerHero, playerRole, true));
+    for (let i = 1; i < playerCount; i++) {
+      players.push(makePlayer(i, poolHeroes[i - 1], roles[i - 1], false));
+    }
+
+    // Initial deal: 4 cards each
+    for (const p of players) drawCards(p, 4);
+
+    // Lord goes first
+    turnIdx = players.findIndex(p => p.role === 'lord');
+    if (turnIdx < 0) turnIdx = 0;
+
+    document.getElementById('overlay-start').classList.remove('show');
+    document.getElementById('overlay-end').classList.remove('show');
+    document.getElementById('hud-mode').textContent = playerCount === 2 ? '1v1 决斗' : '5人标准局';
+    document.getElementById('opponents').classList.toggle('duel', playerCount === 2);
+    log(`对局开始！你的身份是【${ROLE_LABEL[playerRole]}】，武将【${playerHero.name}】`);
+    renderAll();
+
+    try {
+      while (!gameEnded && myGen === gameGen) {
+        const cur = players[turnIdx];
+        if (cur.alive) {
+          await runTurn(cur, myGen);
+        }
+        if (checkWin()) break;
+        turnIdx = (turnIdx + 1) % players.length;
+      }
+    } catch (e) {
+      if (e !== ABORT) console.error(e);
+    }
+  }
+
+  async function runTurn(p, gen) {
+    p.slashUsed = 0;
+    p.zhihengUsed = false;
+    p.qingnangUsed = false;
+    p.rendeGiven = 0;
+    p.rendeHealed = false;
+    renderAll();
+    log(`—— 【${p.hero.name}】的回合 ——`);
+    await wait(480, gen);
+
+    // 1. Judge phase (reverse order for delayed tricks)
+    let skipPlay = false;
+    for (let i = p.judge.length - 1; i >= 0; i--) {
+      const jt = p.judge.pop();
+      log(`【${p.hero.name}】判定【${jt.name}】...`);
+      await wait(420, gen);
+      const jc = judgeCard(gen);
+      await wait(480, gen);
+      if (jt.name === '乐不思蜀') {
+        if (jc && jc.suit !== '♥') {
+          skipPlay = true;
+          log(`【乐不思蜀】生效！【${p.hero.name}】跳过出牌阶段`);
+        } else {
+          log(`【乐不思蜀】失效！`);
+        }
+      } else if (jt.name === '闪电') {
+        const rNum = jc ? RANKS.indexOf(jc.rank) + 1 : 0;
+        if (jc && jc.suit === '♠' && rNum >= 2 && rNum <= 9) {
+          log(`⚡【闪电】劈中【${p.hero.name}】！受到 3 点雷电伤害`);
+          await dealDamage(null, p, 3, null, gen);
+        } else {
+          // Pass lightning to next alive player
+          const next = nextAlive(p);
+          if (next) next.judge.push(jt);
+          continue;
+        }
+      }
+      discardPile.push(jt);
+      renderAll();
+      if (!p.alive || checkWin()) return;
+    }
+
+    // 2. Draw phase
+    if (p.hero.id === 'zhangliao' && !p.isHuman && players.some(o => o.alive && o.id !== p.id && o.hand.length > 0)) {
+      const victims = players.filter(o => o.alive && o.id !== p.id && o.hand.length > 0).slice(0, 2);
+      for (const v of victims) {
+        const idx = Math.floor(Math.random() * v.hand.length);
+        const [st] = v.hand.splice(idx, 1);
+        p.hand.push(st);
+      }
+      log(`【张辽】发动【突袭】，从 ${victims.map(v => v.hero.name).join('、')} 处各获 1 张牌`);
+    } else {
+      const drawCount = p.hero.id === 'zhouyu' ? 3 : 2;
+      drawCards(p, drawCount);
+      if (p.hero.id === 'zhouyu') log(`【周瑜】发动【英姿】，多摸 1 张牌！`);
+      else log(`【${p.hero.name}】摸了 ${drawCount} 张牌`);
+    }
+    AudioFX.card();
+    renderAll();
+    await wait(420, gen);
+
+    // 3. Play phase
+    if (!skipPlay && p.alive && !checkWin()) {
+      if (p.isHuman) await humanPlayPhase(p, gen);
+      else await aiPlayPhase(p, gen);
+    }
+    if (!p.alive || checkWin()) return;
+
+    // 4. Discard phase (keep <= current hp)
+    if (p.hand.length > p.hp) {
+      const need = p.hand.length - p.hp;
+      if (p.isHuman) await humanDiscardPhase(p, need, gen);
+      else {
+        for (let i = 0; i < need; i++) {
+          const drop = pickLeastValuable(p);
+          discardCard(p, drop);
+        }
+        log(`【${p.hero.name}】弃置了 ${need} 张手牌`);
+      }
+      renderAll();
+    }
+
+    // 5. End phase (貂蝉闭月)
+    if (p.hero.id === 'diaochan' && p.alive) {
+      drawCards(p, 1);
+      log(`【貂蝉】发动【闭月】，摸 1 张牌！`);
+      renderAll();
+      await wait(300, gen);
+    }
+  }
+
+  function nextAlive(p) {
+    let idx = players.findIndex(x => x.id === p.id);
+    for (let step = 1; step < players.length; step++) {
+      const c = players[(idx + step) % players.length];
+      if (c.alive) return c;
+    }
+    return null;
+  }
+
+  // =========================================================================
+  // HUMAN INTERACTIVE PROMPTS (Promise-based)
+  // =========================================================================
+  function waitUI(mode, promptText, gen) {
+    uiMode = mode;
+    const pb = document.getElementById('prompt-bar');
+    pb.textContent = promptText;
+    pb.classList.add('show');
+    renderAll();
+    return new Promise((res, rej) => {
+      uiResolver = (val) => {
+        if (gen !== gameGen || gameEnded) { rej(ABORT); return; }
+        uiMode = null;
+        uiResolver = null;
+        pb.classList.remove('show');
+        selCards.clear();
+        selTargetId = null;
+        validTargetIds.clear();
+        res(val);
+      };
+    });
+  }
+
+  async function humanPlayPhase(p, gen) {
+    while (p.alive && !checkWin()) {
+      activeSkill = null;
+      const res = await waitUI('play', '出牌阶段：选牌（再点目标）或发动武将技能', gen);
+      if (res.action === 'end') break;
+      if (res.action === 'skill_zhiheng') {
+        const chosen = await waitUI('discard', '【制衡】选任意张手牌弃置并摸等量牌', gen);
+        if (chosen.cards && chosen.cards.length > 0) {
+          const n = chosen.cards.length;
+          for (const c of chosen.cards) discardCard(p, c);
+          drawCards(p, n);
+          p.zhihengUsed = true;
+          log(`【孙权】发动【制衡】，重摸了 ${n} 张牌！`);
+          AudioFX.card();
+        }
+        renderAll();
+        continue;
+      }
+      if (res.action === 'skill_qingnang') {
+        const chosen = await waitUI('discard', '【青囊】弃置 1 张手牌回复 1 点体力', gen);
+        if (chosen.cards && chosen.cards.length === 1 && p.hp < p.maxHp) {
+          discardCard(p, chosen.cards[0]);
+          p.hp++;
+          p.qingnangUsed = true;
+          AudioFX.heal();
+          log(`【华佗】发动【青囊】，回复 1 点体力！`);
+        }
+        renderAll();
+        continue;
+      }
+      if (res.action === 'play') {
+        const card = res.cards[0];
+        const tgt = res.targetId != null ? players.find(x => x.id === res.targetId) : null;
+        if (res.skill === 'rende' && tgt) {
+          p.hand = p.hand.filter(c => c.id !== card.id);
+          tgt.hand.push(card);
+          p.rendeGiven++;
+          log(`【刘备】发动【仁德】，给了【${tgt.hero.name}】1 张牌`);
+          if (p.rendeGiven >= 2 && !p.rendeHealed && p.hp < p.maxHp) {
+            p.hp++; p.rendeHealed = true; AudioFX.heal();
+            log(`【刘备】仁德回复 1 点体力！`);
+          }
+          renderAll();
+          continue;
+        }
+        const effectiveName = getCardAsName(card, p, res.skill);
+        await resolvePlayCard(p, card, effectiveName, tgt, gen);
+        renderAll();
+      }
+    }
+  }
+
+  async function humanDiscardPhase(p, need, gen) {
+    while (p.hand.length > p.hp) {
+      const left = p.hand.length - p.hp;
+      discardNeed = left;
+      const res = await waitUI('discard', `弃牌阶段：请弃置 ${left} 张手牌`, gen);
+      discardNeed = 0;
+      if (res.cards && res.cards.length > 0) {
+        for (const c of res.cards.slice(0, left)) discardCard(p, c);
+      } else break;
+    }
+  }
+
+  // Ask a player to play a reaction card ('闪' | '杀' | '桃' | '无懈可击')
+  async function requestCard(p, cardName, promptText, gen) {
+    if (!p.alive) return null;
+
+    // 八卦阵 auto-judge when needing 闪!
+    if (cardName === '闪' && p.equip.armor && p.equip.armor.name === '八卦阵') {
+      const jc = judgeCard(gen);
+      await wait(360, gen);
+      if (jc && isRed(jc.suit)) {
+        AudioFX.dodge();
+        log(`【${p.hero.name}】的【八卦阵】判定红色，视为打出了【闪】！`);
+        return { name: '闪', virtual: true };
+      }
+    }
+
+    const canMatch = (c) => {
+      if (c.name === cardName) return true;
+      if (cardName === '杀' && p.hero.id === 'guanyu' && isRed(c.suit)) return true;
+      if (cardName === '闪' && p.hero.id === 'zhaoyun' && c.name === '杀') return true;
+      if (cardName === '杀' && p.hero.id === 'zhaoyun' && c.name === '闪') return true;
+      if (cardName === '桃' && p.hero.id === 'huatuo' && isRed(c.suit)) return true;
+      return false;
+    };
+
+    const matches = p.hand.filter(canMatch);
+    if (!matches.length) return null;
+
+    if (p.isHuman) {
+      reactMatcher = canMatch;
+      const res = await waitUI('react', promptText, gen);
+      reactMatcher = null;
+      if (res.action === 'play' && res.cards && res.cards[0] && canMatch(res.cards[0])) {
+        const c = res.cards[0];
+        discardCard(p, c);
+        log(`【${p.hero.name}】打出了【${cardName}】`, c);
+        return c;
+      }
+      return null;
+    } else {
+      const c = matches[0];
+      discardCard(p, c);
+      log(`【${p.hero.name}】打出了【${cardName}】`, c);
+      await wait(300, gen);
+      return c;
+    }
+  }
+
+  // =========================================================================
+  // CARD RESOLUTION & DAMAGE
+  // =========================================================================
+  async function resolvePlayCard(src, card, asName, tgt, gen) {
+    // Equip cards go into equip slots
+    if (card.type === 'equip' && asName === card.name) {
+      src.hand = src.hand.filter(c => c.id !== card.id);
+      const old = src.equip[card.slot];
+      if (old) discardPile.push(old);
+      src.equip[card.slot] = card;
+      AudioFX.card();
+      log(`【${src.hero.name}】装备了【${card.name}】`, card);
+      return;
+    }
+
+    // Consume card from hand
+    src.hand = src.hand.filter(c => c.id !== card.id);
+
+    if (asName === '桃') {
+      discardPile.push(card);
+      src.hp = Math.min(src.maxHp, src.hp + 1);
+      AudioFX.heal();
+      log(`【${src.hero.name}】使用了【桃】，回复 1 点体力`, card);
+      return;
+    }
+
+    if (asName === '杀' && tgt) {
+      src.slashUsed++;
+      discardPile.push(card);
+      if (tgt.role === 'lord' && src.exposed === 'unknown') src.exposed = 'rebel';
+      AudioFX.slash();
+      log(`【${src.hero.name}】对【${tgt.hero.name}】使用了【杀】！`, card);
+      renderAll();
+      await wait(320, gen);
+
+      // 吕布无双: need 2 闪!
+      const needDodge = src.hero.id === 'lvbu' ? 2 : 1;
+      let dodged = true;
+      for (let k = 0; k < needDodge; k++) {
+        // 青釭剑 ignores armor temporarily
+        const savedArmor = (src.equip.weapon?.name === '青釭剑') ? tgt.equip.armor : null;
+        if (savedArmor) tgt.equip.armor = null;
+        const d = await requestCard(tgt, '闪', `需打出第 ${k + 1}/${needDodge} 张【闪】抵消【${src.hero.name}】的【杀】`, gen);
+        if (savedArmor) tgt.equip.armor = savedArmor;
+        if (!d) { dodged = false; break; }
+        AudioFX.dodge();
+      }
+      if (!dodged) {
+        await dealDamage(src, tgt, 1, card, gen);
+      }
+      return;
+    }
+
+    if (asName === '无中生有') {
+      discardPile.push(card);
+      AudioFX.trick();
+      log(`【${src.hero.name}】使用了【无中生有】`, card);
+      drawCards(src, 2);
+      return;
+    }
+
+    if (asName === '桃园结义') {
+      discardPile.push(card);
+      AudioFX.heal();
+      log(`【${src.hero.name}】使用了【桃园结义】，全体回 1 血！`, card);
+      for (const pl of players) if (pl.alive && pl.hp < pl.maxHp) pl.hp++;
+      return;
+    }
+
+    if (asName === '五谷丰登') {
+      discardPile.push(card);
+      AudioFX.trick();
+      log(`【${src.hero.name}】使用了【五谷丰登】，各摸 1 张牌！`, card);
+      for (const pl of players) if (pl.alive) drawCards(pl, 1);
+      return;
+    }
+
+    if (asName === '南蛮入侵' || asName === '万箭齐发') {
+      discardPile.push(card);
+      const req = asName === '南蛮入侵' ? '杀' : '闪';
+      AudioFX.trick();
+      log(`【${src.hero.name}】使用了【${asName}】！`, card);
+      for (const pl of players) {
+        if (!pl.alive || pl.id === src.id) continue;
+        // Quick nullification check for human player
+        const nul = pl.isHuman && pl.hand.some(c => c.name === '无懈可击')
+          ? await requestCard(pl, '无懈可击', `是否打出【无懈可击】抵消【${asName}】？`, gen) : null;
+        if (nul) { log(`【${pl.hero.name}】用【无懈可击】抵消了【${asName}】！`); continue; }
+        const resp = await requestCard(pl, req, `【${asName}】：请打出【${req}】`, gen);
+        if (!resp) await dealDamage(src, pl, 1, card, gen);
+        if (checkWin()) return;
+      }
+      return;
+    }
+
+    if (asName === '决斗' && tgt) {
+      discardPile.push(card);
+      if (tgt.role === 'lord' && src.exposed === 'unknown') src.exposed = 'rebel';
+      AudioFX.trick();
+      log(`【${src.hero.name}】向【${tgt.hero.name}】发起【决斗】！`, card);
+      let attacker = src, defender = tgt;
+      while (true) {
+        const need = attacker.hero.id === 'lvbu' ? 2 : 1;
+        let ok = true;
+        for (let i = 0; i < need; i++) {
+          const r = await requestCard(defender, '杀', `【决斗】请打出第 ${i + 1}/${need} 张【杀】`, gen);
+          if (!r) { ok = false; break; }
+        }
+        if (!ok) {
+          await dealDamage(attacker, defender, 1, card, gen);
+          break;
+        }
+        [attacker, defender] = [defender, attacker];
+      }
+      return;
+    }
+
+    if ((asName === '顺手牵羊' || asName === '过河拆桥') && tgt) {
+      discardPile.push(card);
+      AudioFX.trick();
+      const targetCards = [...tgt.hand, ...Object.values(tgt.equip).filter(Boolean)];
+      if (!targetCards.length) return;
+      let picked = null;
+      if (src.isHuman) {
+        picked = await pickTargetCardModal(tgt, asName, gen);
+      } else {
+        picked = targetCards[Math.floor(Math.random() * targetCards.length)];
+      }
+      if (!picked) return;
+      // Remove from target hand/equip
+      const hi = tgt.hand.findIndex(c => c.id === picked.id);
+      if (hi >= 0) tgt.hand.splice(hi, 1);
+      for (const sl of ['weapon', 'armor', 'minus', 'plus']) {
+        if (tgt.equip[sl] && tgt.equip[sl].id === picked.id) tgt.equip[sl] = null;
+      }
+      if (asName === '顺手牵羊') {
+        src.hand.push(picked);
+        log(`【${src.hero.name}】顺手牵走了【${tgt.hero.name}】的 1 张牌`);
+      } else {
+        discardPile.push(picked);
+        log(`【${src.hero.name}】拆掉了【${tgt.hero.name}】的【${picked.name}】`);
+      }
+      return;
+    }
+
+    if (asName === '乐不思蜀' && tgt) {
+      if (!tgt.judge.some(c => c.name === '乐不思蜀')) tgt.judge.push(card);
+      else discardPile.push(card);
+      AudioFX.trick();
+      log(`【${src.hero.name}】给【${tgt.hero.name}】贴上了【乐不思蜀】`, card);
+      return;
+    }
+
+    if (asName === '闪电') {
+      if (!src.judge.some(c => c.name === '闪电')) src.judge.push(card);
+      else discardPile.push(card);
+      AudioFX.trick();
+      log(`【${src.hero.name}】挂上了【闪电】！`, card);
+      return;
+    }
+
+    discardPile.push(card);
+  }
+
+  function pickTargetCardModal(tgt, title, gen) {
+    return new Promise((res, rej) => {
+      const ov = document.getElementById('overlay-pick');
+      const list = document.getElementById('pick-list');
+      document.getElementById('pick-title').textContent = `${title}：选择【${tgt.hero.name}】的 1 张牌`;
+      list.innerHTML = '';
+      const eqs = Object.values(tgt.equip).filter(Boolean);
+      const all = [
+        ...tgt.hand.map((c, i) => ({ label: `手牌 #${i + 1}`, sub: '暗牌', c })),
+        ...eqs.map(c => ({ label: c.name, sub: `${c.suit}${c.rank} 装备`, c }))
+      ];
+      for (const it of all) {
+        const b = document.createElement('button');
+        b.className = 'card';
+        b.style.height = '76px';
+        b.innerHTML = `<div class="card-name long">${it.label}</div><div class="card-desc">${it.sub}</div>`;
+        b.addEventListener('click', () => {
+          ov.classList.remove('show');
+          if (gen !== gameGen || gameEnded) rej(ABORT);
+          else res(it.c);
+        });
+        list.appendChild(b);
+      }
+      ov.classList.add('show');
+    });
+  }
+
+  async function dealDamage(src, tgt, amount, causeCard, gen) {
+    if (!tgt.alive) return;
+    tgt.hp -= amount;
+    AudioFX.dmg();
+    log(`【${tgt.hero.name}】受到 ${amount} 点伤害（剩余 ${Math.max(0, tgt.hp)} 血）`);
+    renderAll();
+    await wait(300, gen);
+
+    // Dying rescue with 桃!
+    while (tgt.hp <= 0 && tgt.alive) {
+      let rescued = false;
+      for (const pl of players) {
+        if (!pl.alive) continue;
+        // AI only saves allies or self
+        if (!pl.isHuman && pl.id !== tgt.id) {
+          const ally = (pl.role === 'loyalist' && tgt.role === 'lord') || (pl.role === 'rebel' && tgt.role === 'rebel');
+          if (!ally) continue;
+        }
+        const peach = await requestCard(pl, '桃', `【${tgt.hero.name}】濒死！是否出【桃】相救？`, gen);
+        if (peach) {
+          tgt.hp++;
+          AudioFX.heal();
+          log(`【${pl.hero.name}】出【桃】救起了【${tgt.hero.name}】！`);
+          rescued = true;
+          break;
+        }
+      }
+      if (!rescued) {
+        tgt.alive = false;
+        log(`【${tgt.hero.name}】阵亡！身份是【${ROLE_LABEL[tgt.role]}】`);
+        for (const c of tgt.hand) discardPile.push(c);
+        tgt.hand = [];
+        for (const sl of ['weapon', 'armor', 'minus', 'plus']) {
+          if (tgt.equip[sl]) { discardPile.push(tgt.equip[sl]); tgt.equip[sl] = null; }
+        }
+        if (src && tgt.role === 'rebel' && !checkWin()) {
+          drawCards(src, 3);
+          log(`击杀反贼！【${src.hero.name}】摸 3 张牌奖励`);
+        }
+        renderAll();
+        return;
+      }
+    }
+
+    // Hurt-triggered hero skills!
+    if (tgt.alive) {
+      if (tgt.hero.id === 'caocao' && causeCard && discardPile.includes(causeCard)) {
+        const idx = discardPile.indexOf(causeCard);
+        if (idx >= 0) {
+          discardPile.splice(idx, 1);
+          tgt.hand.push(causeCard);
+          log(`【曹操】发动【奸雄】，获得【${causeCard.name}】！`);
+        }
+      } else if (tgt.hero.id === 'simayi' && src && src.id !== tgt.id && src.hand.length > 0) {
+        const [st] = src.hand.splice(Math.floor(Math.random() * src.hand.length), 1);
+        tgt.hand.push(st);
+        log(`【司马懿】发动【反馈】，获得了【${src.hero.name}】1 张牌`);
+      } else if (tgt.hero.id === 'xiahoudun' && src && src.id !== tgt.id) {
+        const jc = judgeCard(gen);
+        if (jc && jc.suit !== '♥') {
+          log(`【夏侯惇】发动【刚烈】，判定非红桃！`);
+          if (src.hand.length >= 2 && !src.isHuman) {
+            discardCard(src, src.hand[0]); discardCard(src, src.hand[0]);
+            log(`【${src.hero.name}】弃置 2 张手牌抵消刚烈`);
+          } else {
+            await dealDamage(tgt, src, 1, null, gen);
+          }
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // AI PLAY PHASE
+  // =========================================================================
+  function pickLeastValuable(p) {
+    const pref = ['闪', '杀', '无懈可击', '桃'];
+    for (const c of p.hand) if (c.type === 'equip') return c;
+    for (const c of p.hand) if (c.name !== '桃' && c.name !== '无中生有') return c;
+    return p.hand[0];
+  }
+
+  async function aiPlayPhase(p, gen) {
+    // Sun Quan 制衡 once
+    if (p.hero.id === 'sunquan' && !p.zhihengUsed && p.hand.length >= 2) {
+      const n = Math.min(2, p.hand.length);
+      for (let i = 0; i < n; i++) discardCard(p, p.hand[0]);
+      drawCards(p, n);
+      p.zhihengUsed = true;
+      log(`【孙权】发动【制衡】，重摸 ${n} 张牌`);
+      await wait(300, gen);
+    }
+
+    // Play cards loop
+    let guard = 0;
+    while (p.alive && !checkWin() && guard < 12) {
+      guard++;
+      const enemy = players.find(o => o.alive && o.id !== p.id && isEnemyAI(p, o));
+      let played = false;
+
+      for (const c of p.hand.slice()) {
+        if (c.type === 'equip' && !p.equip[c.slot]) {
+          await resolvePlayCard(p, c, c.name, null, gen); played = true; break;
+        }
+        if (c.name === '桃' && p.hp < p.maxHp) {
+          await resolvePlayCard(p, c, '桃', null, gen); played = true; break;
+        }
+        if (c.name === '无中生有' || c.name === '五谷丰登' || (c.name === '桃园结义' && p.hp < p.maxHp)) {
+          await resolvePlayCard(p, c, c.name, null, gen); played = true; break;
+        }
+        if (enemy && (c.name === '南蛮入侵' || c.name === '万箭齐发')) {
+          await resolvePlayCard(p, c, c.name, null, gen); played = true; break;
+        }
+        if (enemy && c.name === '决斗' && !(enemy.hero.id === 'zhugeliang' && enemy.hand.length === 0)) {
+          await resolvePlayCard(p, c, '决斗', enemy, gen); played = true; break;
+        }
+        if (enemy && c.name === '过河拆桥' && (enemy.hand.length > 0 || Object.values(enemy.equip).some(Boolean))) {
+          await resolvePlayCard(p, c, '过河拆桥', enemy, gen); played = true; break;
+        }
+        if (enemy && c.name === '顺手牵羊' && getDistance(p, enemy) <= 1 && (enemy.hand.length > 0 || Object.values(enemy.equip).some(Boolean))) {
+          await resolvePlayCard(p, c, '顺手牵羊', enemy, gen); played = true; break;
+        }
+        if (enemy && c.name === '乐不思蜀' && !enemy.judge.some(x => x.name === '乐不思蜀')) {
+          await resolvePlayCard(p, c, '乐不思蜀', enemy, gen); played = true; break;
+        }
+        const canSlashMore = p.slashUsed === 0 || p.hero.id === 'zhangfei' || p.equip.weapon?.name === '诸葛连弩';
+        const asSlash = c.name === '杀' || (p.hero.id === 'guanyu' && isRed(c.suit) && c.name !== '桃');
+        if (enemy && canSlashMore && asSlash && canSlashTarget(p, enemy)) {
+          await resolvePlayCard(p, c, '杀', enemy, gen); played = true; break;
+        }
+      }
+      if (!played) break;
+      renderAll();
+      await wait(440, gen);
+    }
+  }
+
+  // =========================================================================
+  // WIN CHECK
+  // =========================================================================
+  function checkWin() {
+    if (gameEnded) return true;
+    const lord = players.find(p => p.role === 'lord');
+    const rebelsAlive = players.some(p => p.alive && p.role === 'rebel');
+    const spiesAlive = players.some(p => p.alive && p.role === 'spy');
+    const loyalistsAlive = players.some(p => p.alive && p.role === 'loyalist');
+    const me = players[0];
+
+    let winner = null, desc = '';
+    if (!lord || !lord.alive) {
+      if (!rebelsAlive && !loyalistsAlive && spiesAlive) { winner = 'spy'; desc = '内奸笑到了最后，独揽天下！'; }
+      else { winner = 'rebel'; desc = '主公阵亡，反贼取得胜利！'; }
+    } else if (!rebelsAlive && !spiesAlive) {
+      winner = 'lord'; desc = '反贼与内奸已被尽数铲除，主忠大胜！';
+    }
+    if (!winner) return false;
+
+    gameEnded = true;
+    const iWon = (winner === me.role) || (winner === 'lord' && me.role === 'loyalist');
+    stats.games++;
+    if (iWon) { stats.wins++; AudioFX.win(); } else AudioFX.lose();
+    saveStats();
+
+    document.getElementById('end-title').textContent = iWon ? '🎉 恭喜胜利！' : '💔 遗憾落败';
+    document.getElementById('end-desc').textContent = desc;
+    document.getElementById('end-roles').innerHTML = players.map(p =>
+      `<div>${p.isHuman ? '【你】' : ''}${p.hero.name} — <strong>${ROLE_LABEL[p.role]}</strong> ${p.alive ? '（存活）' : '（阵亡）'}</div>`
+    ).join('');
+    document.getElementById('overlay-end').classList.add('show');
+    return true;
+  }
+
+  // =========================================================================
+  // RENDERING
+  // =========================================================================
+  function updateDeckHUD() {
+    document.getElementById('hud-deck').textContent = deck.length;
+    document.getElementById('hud-disc').textContent = discardPile.length;
+  }
+
+  function renderHp(p) {
+    const cls = p.hp <= 1 ? 'low' : p.hp <= 2 ? 'mid' : '';
+    let h = '';
+    for (let i = 0; i < p.maxHp; i++) h += `<i class="magatama ${i < p.hp ? cls : 'empty'}"></i>`;
+    return h + `<span style="font-size:10px;color:#fde68a;margin-left:3px">${p.hp}/${p.maxHp}</span>`;
+  }
+
+  function renderEquips(p) {
+    const items = [];
+    if (p.equip.weapon) items.push(`<span class="eq-tag">⚔${p.equip.weapon.name}(${p.equip.weapon.range})</span>`);
+    if (p.equip.armor) items.push(`<span class="eq-tag">🛡${p.equip.armor.name}</span>`);
+    if (p.equip.minus) items.push(`<span class="eq-tag">🐎-1</span>`);
+    if (p.equip.plus) items.push(`<span class="eq-tag">🐎+1</span>`);
+    for (const j of p.judge) items.push(`<span class="eq-tag judge">${j.name === '乐不思蜀' ? '乐' : '电'}</span>`);
+    return items.join('');
+  }
+
+  function renderAll() {
+    updateDeckHUD();
+    const me = players[0];
+    if (!me) return;
+
+    // Opponents
+    const opp = document.getElementById('opponents');
+    opp.innerHTML = '';
+    for (const p of players.slice(1)) {
+      const div = document.createElement('div');
+      const isTurn = players[turnIdx]?.id === p.id;
+      const isTgt = validTargetIds.has(p.id);
+      div.className = 'seat'
+        + (isTurn ? ' active-turn' : '')
+        + (!p.alive ? ' dead' : '')
+        + (isTgt ? ' targetable' : '')
+        + (selTargetId === p.id ? ' selected-tgt' : '');
+      const showRole = !p.alive || p.role === 'lord' || gameEnded;
+      const rCls = showRole ? `role-${p.role}` : 'role-hidden';
+      const rTxt = showRole ? ROLE_LABEL[p.role] : (p.exposed === 'rebel' ? '疑反' : '未知');
+      div.innerHTML = `
+        <div class="seat-head">
+          <div class="hero-tag"><span class="faction-dot f-${p.hero.f}">${F_LABEL[p.hero.f]}</span><span class="seat-name">${p.hero.name}</span></div>
+          <span class="role-badge ${rCls}">${rTxt}</span>
+        </div>
+        <div class="hp-row">${renderHp(p)}</div>
+        <div class="seat-meta">
+          <span>🂠${p.hand.length} · 距${getDistance(me, p)}</span>
+          <span style="opacity:0.8">${p.hero.skill}</span>
+        </div>
+        <div class="equip-mini">${renderEquips(p)}</div>`;
+      if (isTgt) {
+        div.addEventListener('click', () => {
+          selTargetId = p.id;
+          // Auto-confirm immediately for snappy mobile play!
+          if (selCards.size === 1) {
+            const card = me.hand.find(c => selCards.has(c.id));
+            if (card && uiResolver) uiResolver({ action: 'play', cards: [card], targetId: p.id, skill: activeSkill });
+          } else renderAll();
+        });
+      }
+      opp.appendChild(div);
+    }
+
+    // Player header & active skill buttons
+    const ph = document.getElementById('player-head');
+    ph.className = 'player-head' + (players[turnIdx]?.id === 0 ? ' active-turn' : '');
+    let skillHtml = '';
+    if (uiMode === 'play') {
+      if (me.hero.id === 'guanyu') skillHtml += `<button class="sk-btn ${activeSkill==='wusheng'?'active':''}" data-sk="wusheng">武圣(红→杀)</button>`;
+      if (me.hero.id === 'zhaoyun') skillHtml += `<button class="sk-btn ${activeSkill==='longdan'?'active':''}" data-sk="longdan">龙胆(闪→杀)</button>`;
+      if (me.hero.id === 'ganning') skillHtml += `<button class="sk-btn ${activeSkill==='qixi'?'active':''}" data-sk="qixi">奇袭(黑→拆)</button>`;
+      if (me.hero.id === 'liubei' && me.hand.length > 0) skillHtml += `<button class="sk-btn ${activeSkill==='rende'?'active':''}" data-sk="rende">仁德(给牌)</button>`;
+      if (me.hero.id === 'sunquan' && !me.zhihengUsed && me.hand.length > 0) skillHtml += `<button class="sk-btn" data-sk="zhiheng">制衡</button>`;
+      if (me.hero.id === 'huatuo' && !me.qingnangUsed && me.hand.length > 0 && me.hp < me.maxHp) skillHtml += `<button class="sk-btn" data-sk="qingnang">青囊</button>`;
+    }
+    ph.innerHTML = `
+      <div class="p-row">
+        <div class="hero-tag">
+          <span class="faction-dot f-${me.hero.f}">${F_LABEL[me.hero.f]}</span>
+          <span class="seat-name">${me.hero.name}</span>
+          <span class="role-badge role-${me.role}">${ROLE_LABEL[me.role]}</span>
+        </div>
+        <div class="skill-btns">${skillHtml}</div>
+      </div>
+      <div class="p-row">
+        <div class="hp-row">${renderHp(me)}</div>
+        <div class="equip-mini">${renderEquips(me)}</div>
+      </div>`;
+
+    ph.querySelectorAll('.sk-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const sk = b.dataset.sk;
+        if (sk === 'zhiheng' && uiResolver) { uiResolver({ action: 'skill_zhiheng' }); return; }
+        if (sk === 'qingnang' && uiResolver) { uiResolver({ action: 'skill_qingnang' }); return; }
+        activeSkill = activeSkill === sk ? null : sk;
+        selCards.clear(); validTargetIds.clear();
+        renderAll();
+      });
+    });
+
+    // Hand cards
+    const hs = document.getElementById('hand-scroll');
+    hs.innerHTML = '';
+    for (const c of me.hand) {
+      const el = document.createElement('div');
+      const isSel = selCards.has(c.id);
+      const tCls = c.type === 'basic' ? 'ct-basic' : c.type === 'equip' ? 'ct-equip' : c.type === 'delay' ? 'ct-delay' : 'ct-trick';
+      const tLbl = c.type === 'basic' ? '基本' : c.type === 'equip' ? '装备' : c.type === 'delay' ? '延时' : '锦囊';
+      const srCls = isRed(c.suit) ? 'suit-red' : 'suit-black';
+      const rUsable = uiMode === 'react' && reactMatcher && reactMatcher(c);
+      const rDim = uiMode === 'react' && reactMatcher && !reactMatcher(c);
+      el.className = 'card' + (isSel ? ' selected' : '') + (rUsable ? ' usable' : '') + (rDim ? ' dim' : '');
+      el.innerHTML = `
+        <div class="card-top"><span class="${srCls}">${c.suit}${c.rank}</span><span class="card-type ${tCls}">${tLbl}</span></div>
+        <div class="card-name ${c.name.length >= 4 ? 'long' : ''}">${c.name}</div>
+        <div class="card-desc">${CARD_DESC[c.name] || ''}</div>`;
+      el.addEventListener('click', () => onCardTap(c));
+      hs.appendChild(el);
+    }
+
+    // Action Bar
+    const ab = document.getElementById('action-bar');
+    ab.innerHTML = '';
+    if (uiMode === 'play') {
+      const selCard = selCards.size === 1 ? me.hand.find(c => selCards.has(c.id)) : null;
+      const needsTarget = selCard && needsTargetCheck(selCard, me);
+      const fullPeach = selCard && getCardAsName(selCard, me, activeSkill) === '桃' && me.hp >= me.maxHp;
+      const ok = document.createElement('button');
+      ok.className = 'act-btn ok';
+      ok.textContent = fullPeach ? '满血无需桃' : (needsTarget ? '请点选目标' : (selCard ? '出牌' : '选一张牌'));
+      ok.disabled = !selCard || needsTarget || fullPeach;
+      ok.addEventListener('click', () => {
+        if (selCard && !needsTarget && !fullPeach && uiResolver) {
+          uiResolver({ action: 'play', cards: [selCard], targetId: null, skill: activeSkill });
+        }
+      });
+      const end = document.createElement('button');
+      end.className = 'act-btn warn';
+      end.textContent = '结束回合';
+      end.addEventListener('click', () => { if (uiResolver) uiResolver({ action: 'end' }); });
+      ab.append(ok, end);
+    } else if (uiMode === 'react') {
+      const ok = document.createElement('button');
+      ok.className = 'act-btn ok';
+      ok.textContent = '确认打出';
+      ok.disabled = selCards.size !== 1;
+      ok.addEventListener('click', () => {
+        const c = me.hand.find(x => selCards.has(x.id));
+        if (c && uiResolver) uiResolver({ action: 'play', cards: [c] });
+      });
+      const pass = document.createElement('button');
+      pass.className = 'act-btn cancel';
+      pass.textContent = '不出 / 放弃';
+      pass.addEventListener('click', () => { if (uiResolver) uiResolver({ action: 'pass' }); });
+      ab.append(ok, pass);
+    } else if (uiMode === 'discard') {
+      const ok = document.createElement('button');
+      ok.className = 'act-btn danger';
+      ok.textContent = discardNeed > 0 ? `弃置 (${selCards.size}/${discardNeed})` : `确认弃置 (${selCards.size})`;
+      ok.disabled = discardNeed > 0 ? selCards.size !== discardNeed : selCards.size === 0;
+      ok.addEventListener('click', () => {
+        const cs = me.hand.filter(x => selCards.has(x.id));
+        if (uiResolver) uiResolver({ action: 'discard', cards: cs });
+      });
+      ab.append(ok);
+    }
+  }
+
+  function needsTargetCheck(card, me) {
+    if (activeSkill === 'rende') return true;
+    const nm = getCardAsName(card, me, activeSkill);
+    return ['杀', '决斗', '顺手牵羊', '过河拆桥', '乐不思蜀'].includes(nm);
+  }
+
+  function onCardTap(c) {
+    AudioFX.unlock();
+    const me = players[0];
+    if (!uiMode) return;
+
+    if (uiMode === 'discard') {
+      if (selCards.has(c.id)) selCards.delete(c.id);
+      else selCards.add(c.id);
+      renderAll();
+      return;
+    }
+
+    if (uiMode === 'react') {
+      if (reactMatcher && !reactMatcher(c)) return;
+      selCards.clear(); selCards.add(c.id);
+      renderAll();
+      return;
+    }
+
+    if (uiMode === 'play') {
+      if (selCards.has(c.id)) { selCards.clear(); validTargetIds.clear(); renderAll(); return; }
+      selCards.clear(); selCards.add(c.id);
+      validTargetIds.clear();
+
+      if (activeSkill === 'rende') {
+        players.filter(o => o.alive && o.id !== 0).forEach(o => validTargetIds.add(o.id));
+        renderAll(); return;
+      }
+
+      const nm = getCardAsName(c, me, activeSkill);
+      if (nm === '杀') {
+        const canMore = me.slashUsed === 0 || me.hero.id === 'zhangfei' || me.equip.weapon?.name === '诸葛连弩';
+        if (canMore) players.filter(o => canSlashTarget(me, o)).forEach(o => validTargetIds.add(o.id));
+      } else if (nm === '决斗') {
+        players.filter(o => o.alive && o.id !== 0 && !(o.hero.id === 'zhugeliang' && o.hand.length === 0)).forEach(o => validTargetIds.add(o.id));
+      } else if (nm === '顺手牵羊') {
+        players.filter(o => o.alive && o.id !== 0 && getDistance(me, o) <= 1 && (o.hand.length > 0 || Object.values(o.equip).some(Boolean))).forEach(o => validTargetIds.add(o.id));
+      } else if (nm === '过河拆桥') {
+        players.filter(o => o.alive && o.id !== 0 && (o.hand.length > 0 || Object.values(o.equip).some(Boolean))).forEach(o => validTargetIds.add(o.id));
+      } else if (nm === '乐不思蜀') {
+        players.filter(o => o.alive && o.id !== 0 && !o.judge.some(j => j.name === '乐不思蜀')).forEach(o => validTargetIds.add(o.id));
+      }
+      renderAll();
+    }
+  }
+
+  // =========================================================================
+  // START SCREEN WIRING
+  // =========================================================================
+  function buildHeroPicker() {
+    const g = document.getElementById('heroes-grid');
+    g.innerHTML = '';
+    for (const h of HEROES) {
+      const b = document.createElement('button');
+      b.className = 'h-tile' + (chosenHeroId === h.id ? ' sel' : '');
+      b.innerHTML = `<div class="hn"><span class="faction-dot f-${h.f}" style="width:14px;height:14px;font-size:9px">${F_LABEL[h.f]}</span>${h.name}</div><div class="hs">${h.hp}血·${h.skill}<br>${h.desc}</div>`;
+      b.addEventListener('click', () => { chosenHeroId = h.id; buildHeroPicker(); });
+      g.appendChild(b);
+    }
+    document.getElementById('stat-line').textContent = `历史战绩：${stats.wins} 胜 / ${stats.games} 场`;
+  }
+
+  document.querySelectorAll('#mode-row .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#mode-row .seg-btn').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel');
+      playerCount = Number(b.dataset.m);
+      document.getElementById('role-section').style.display = playerCount === 2 ? 'none' : 'block';
+    });
+  });
+  document.querySelectorAll('#role-row .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#role-row .seg-btn').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel');
+      prefRole = b.dataset.r;
+    });
+  });
+
+  document.getElementById('btn-start').addEventListener('click', startGame);
+  document.getElementById('btn-end-again').addEventListener('click', () => {
+    document.getElementById('overlay-end').classList.remove('show');
+    buildHeroPicker();
+    document.getElementById('overlay-start').classList.add('show');
+  });
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    gameGen++; gameEnded = true;
+    uiMode = null; uiResolver = null; reactMatcher = null; discardNeed = 0;
+    selCards.clear(); validTargetIds.clear();
+    document.getElementById('prompt-bar').classList.remove('show');
+    document.getElementById('overlay-pick').classList.remove('show');
+    buildHeroPicker();
+    document.getElementById('overlay-start').classList.add('show');
+  });
+  document.getElementById('btn-speed').addEventListener('click', () => {
+    speedFast = !speedFast;
+    document.getElementById('btn-speed').textContent = speedFast ? '2×' : '正常';
+  });
+  document.getElementById('btn-sound').addEventListener('click', () => {
+    AudioFX.unlock();
+    AudioFX.muted = !AudioFX.muted;
+    document.getElementById('btn-sound').textContent = AudioFX.muted ? '🔇' : '🔊';
+  });
+
+  buildHeroPicker();
+})();
+</script>
+</body>
+</html>
